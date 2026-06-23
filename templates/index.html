@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SecureNet — Network Port Scanner</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-inner">
+    <div class="logo">SECURE<span>//</span>NET</div>
+    <ul>
+      <li><a href="#scanner">Scanner</a></li>
+      <li><a href="#about">About</a></li>
+      <li><a href="#docs">Docs</a></li>
+    </ul>
+    <div class="nav-status">
+      <span class="status-dot" id="serverDot"></span>
+      <span id="serverStatus">Connecting…</span>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow">Real-time Network Intelligence</div>
+    <h1>Scan. Detect.<br><span class="accent">Know Your Exposure.</span></h1>
+    <p class="hero-sub">SecureNet probes live TCP ports using real socket connections, grabs service banners, and streams results instantly — built on Python + Flask.</p>
+    <a href="#scanner" class="btn-hero">Launch Scanner ↓</a>
+  </div>
+  <div class="hero-terminal">
+    <div class="term-bar">
+      <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+      <span class="term-title">securenet — backend</span>
+    </div>
+    <div class="term-body" id="termDemo"></div>
+  </div>
+</section>
+
+<!-- SCANNER SECTION -->
+<section id="scanner" class="scanner-section">
+  <div class="container">
+    <div class="section-label">// Live Scanner</div>
+    <h2>Network Port Scanner</h2>
+    <p class="section-sub">Connects directly to target hosts using TCP sockets. Results stream in real time from the backend.</p>
+
+    <!-- Input toolbar -->
+    <div class="toolbar-card">
+      <div class="toolbar-row">
+        <div class="input-group">
+          <label>Target</label>
+          <input type="text" id="targetInput" placeholder="192.168.1.1  or  scanme.nmap.org" spellcheck="false" autocomplete="off"/>
+        </div>
+        <div class="input-group narrow">
+          <label>Profile</label>
+          <select id="profileSel">
+            <option value="quick">Quick — top 20</option>
+            <option value="common">Common — 50 ports</option>
+            <option value="full">Full — 1–1024</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+        <div class="input-group narrow" id="customWrap" style="display:none">
+          <label>Ports</label>
+          <input type="text" id="customInput" placeholder="80,443,8080 or 1-100"/>
+        </div>
+        <div class="input-group narrow">
+          <label>Timeout (s)</label>
+          <input type="number" id="timeoutInput" value="1.5" min="0.5" max="5" step="0.5" style="width:90px"/>
+        </div>
+      </div>
+      <div class="toolbar-actions">
+        <button class="btn-scan" id="scanBtn" onclick="startScan()">
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          Scan
+        </button>
+        <button class="btn-stop" id="stopBtn" onclick="stopScan()" style="display:none">
+          <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+          Stop
+        </button>
+        <button class="btn-export" id="exportBtn" onclick="exportCSV()" disabled>
+          <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export CSV
+        </button>
+      </div>
+    </div>
+
+    <!-- Stats row -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-lbl">Status</div>
+        <div class="stat-status" id="statusBadge"><span class="badge badge-idle">Idle</span></div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-lbl">Open ports</div>
+        <div class="stat-val open" id="openCount">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-lbl">Filtered</div>
+        <div class="stat-val warn" id="filtCount">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-lbl">Scanned</div>
+        <div class="stat-val info" id="scannedCount">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-lbl">OS hint</div>
+        <div class="stat-val" id="osHint" style="font-size:13px">—</div>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div class="progress-wrap">
+      <div class="progress-bar" id="progBar" style="width:0%"></div>
+    </div>
+
+    <!-- Results table -->
+    <div class="results-wrap">
+      <div class="results-head">
+        <span>#</span>
+        <span>Port</span>
+        <span>Service</span>
+        <span>State</span>
+        <span>Latency</span>
+        <span>Banner / Info</span>
+      </div>
+      <div class="results-body" id="resultsBody">
+        <div class="empty-state" id="emptyState">
+          <svg width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+          <div>Enter a target above and press Scan</div>
+          <div class="empty-hint">Works on any IP or public hostname</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="log-header">Activity log</div>
+    <div class="log-body" id="logBody"></div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about" class="about-section">
+  <div class="container">
+    <div class="section-label">// How it works</div>
+    <h2>Real Scanning. Real Results.</h2>
+    <div class="about-grid">
+      <div class="about-card">
+        <div class="about-icon">
+          <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+        </div>
+        <h3>Socket-based probing</h3>
+        <p>Every port is probed via a real TCP connect() call using Python's socket library. No simulation — actual network packets sent to the target.</p>
+      </div>
+      <div class="about-card">
+        <div class="about-icon">
+          <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+        </div>
+        <h3>Parallel scanning</h3>
+        <p>Uses Python's <code>ThreadPoolExecutor</code> with up to 100 concurrent threads, dramatically reducing scan time for large port ranges.</p>
+      </div>
+      <div class="about-card">
+        <div class="about-icon">
+          <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+        </div>
+        <h3>SSE streaming</h3>
+        <p>Results stream to the browser in real time via Server-Sent Events — no polling, no waiting. Each open port appears the moment it's found.</p>
+      </div>
+      <div class="about-card">
+        <div class="about-icon">
+          <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8m-4-4v4"/></svg>
+        </div>
+        <h3>Banner grabbing</h3>
+        <p>For open ports, the scanner sends probes to retrieve service banners — revealing software names, versions, and server signatures.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- DOCS -->
+<section id="docs" class="docs-section">
+  <div class="container">
+    <div class="section-label">// Setup guide</div>
+    <h2>Run it yourself</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">01</div>
+        <div class="step-content">
+          <h3>Install dependencies</h3>
+          <pre><code>pip install flask flask-cors</code></pre>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <div class="step-content">
+          <h3>Start the server</h3>
+          <pre><code>python app.py</code></pre>
+          <p>Runs on <code>http://localhost:5000</code></p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <div class="step-content">
+          <h3>Scan a target</h3>
+          <pre><code>curl "http://localhost:5000/scan?target=192.168.1.1&profile=quick"</code></pre>
+          <p>Or just open the browser and use the UI above.</p>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-num">04</div>
+        <div class="step-content">
+          <h3>API reference</h3>
+          <pre><code>GET /scan?target=&lt;ip&gt;&profile=quick|common|full|custom
+             &custom=80,443,8080
+             &timeout=1.5
+             &workers=100
+
+GET /ping?target=&lt;ip&gt;</code></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-inner">
+    <div class="logo">SECURE<span>//</span>NET</div>
+    <div class="footer-note">Built with Python · Flask · Socket · SSE · For educational use only.</div>
+    <div class="footer-warn">⚠ Only scan hosts you own or have explicit permission to scan.</div>
+  </div>
+</footer>
+
+<script src="/static/js/scanner.js"></script>
+</body>
+</html>
